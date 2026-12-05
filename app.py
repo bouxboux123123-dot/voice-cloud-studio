@@ -276,7 +276,7 @@ HTML_PAGE = """<!DOCTYPE html>
     <input type="file" id="refFile" accept=".wav,.mp3,.m4a,.ogg" style="margin-bottom:10px;">
     <label>Optional Reference Transcript (what you say in the 10–15s clip — improves clone quality)</label>
     <input type="text" id="refText" placeholder="Exact sentence spoken in your sample clip...">
-    <button class="sec" onclick="uploadRef()">Upload Voice Sample to Private Repo</button>
+    <button class="sec" onclick="uploadRef()">Upload Voice Sample to GitHub</button>
     <span id="refMsg" class="meta" style="margin-left:10px;"></span>
   </div>
 
@@ -337,7 +337,7 @@ async function saveSettings() {
 
 async function uploadRef() {
   const fileInput = document.getElementById('refFile');
-  if (!fileInput.files.length) { alert('Choose a .wav/.mp3/.m4a file first.'); return; }
+  if (!fileInput.files.length) { alert('Choose a .wav/.mp3/.m4a file first.'); return false; }
   const fd = new FormData();
   fd.append('file', fileInput.files[0]);
   fd.append('ref_text', document.getElementById('refText').value.trim());
@@ -345,6 +345,7 @@ async function uploadRef() {
   const res = await fetch('/api/upload_ref', { method: 'POST', body: fd });
   const d = await res.json();
   document.getElementById('refMsg').innerText = d.ok ? 'Uploaded to voice_ref/!' : (d.error || 'Upload failed');
+  return !!d.ok;
 }
 
 async function startBatch() {
@@ -357,6 +358,12 @@ async function startBatch() {
   if (!scripts.length) { alert('Paste at least one script.'); return; }
   const btn = document.getElementById('runBtn');
   btn.disabled = true;
+
+  if (document.getElementById('refFile').files.length > 0) {
+    const ok = await uploadRef();
+    if (!ok) { btn.disabled = false; return; }
+  }
+
   const res = await fetch('/api/synthesize', {
     method: 'POST',
     headers: {'Content-Type': 'application/json'},
