@@ -76,6 +76,28 @@ def gh_dispatch_workflow(repo: str, branch: str, token: str, batch_id: str):
         raise RuntimeError(f"Workflow dispatch failed ({resp.status_code}): {resp.text[:300]}")
 
 
+def find_active_runner(repo: str, headers: dict):
+    resp = requests.get(
+        f"https://api.github.com/repos/{repo}/actions/workflows/synthesize_voice.yml/runs",
+        headers=headers,
+        params={"per_page": 10},
+        timeout=15,
+    )
+    if resp.ok:
+        for run in resp.json().get("workflow_runs", []):
+            if run.get("status") in ("queued", "in_progress", "waiting"):
+                return run["id"], run.get("html_url", ""), run.get("status")
+    return None, "", ""
+
+
+def gh_download_raw(repo: str, branch: str, token: str, repo_path: str) -> bytes:
+    url = f"https://api.github.com/repos/{repo}/contents/{repo_path}"
+    headers = {**gh_headers(token), "Accept": "application/vnd.github.raw"}
+    resp = requests.get(url, headers=headers, params={"ref": branch}, timeout=120)
+    resp.raise_for_status()
+    return resp.content
+
+
 def cloud_job_worker(batch_id: str, repo: str, branch: str, token: str, scripts: list):
     headers = gh_headers(token)
     try:
@@ -90,41 +112,57 @@ def cloud_job_worker(batch_id: str, repo: str, branch: str, token: str, scripts:
         ).encode("utf-8")
         gh_put_file(repo, branch, token, f"batches/{batch_id}.json", batch_bytes, f"Add voice batch {batch_id}")
 
-        with jobs_lock:
-            jobs[batch_id]["status"] = "dispatching"
-            jobs[batch_id]["message"] = "Starting GitHub Actions cloud runner..."
+        run_id, run_url, runner_state = find_active_runner(repo, headers)
+        if run_id:
+            with jobs_lock:
+                jobs[batch_id]["status"] = runner_state
+                jobs[batch_id]["run_id"] = run_id
+                jobs[batch_id]["run_url"] = run_url
+                jobs[batch_id]["message"] = f"Attached to active 2h VoiceStudio runner ({runner_state})..."
+        else:
+            with jobs_lock:
+                jobs[batch_id]["status"] = "dispatching"
+                jobs[batch_id]["message"] = "No runner spinning — starting 2h VoiceStudio cloud runner..."
 
-        dispatch_ts = datetime.datetime.utcnow() - datetime.timedelta(seconds=5)
-        gh_dispatch_workflow(repo, branch, token, batch_id)
+            dispatch_ts = datetime.datetime.utcnow() - datetime.timedelta(seconds=5)
+            gh_dispatch_workflow(repo, branch, token, batch_id)
 
-        run_id = None
-        run_url = ""
-        for _ in range(36):
-            time.sleep(5)
-            runs_resp = requests.get(
-                f"https://api.github.com/repos/{repo}/actions/workflows/synthesize_voice.yml/runs",
-                headers=headers,
-                params={"per_page": 5},
-                timeout=15,
-            )
-            if runs_resp.ok:
-                for run in runs_resp.json().get("workflow_runs", []):
-                    created = datetime.datetime.strptime(run["created_at"], "%Y-%m-%dT%H:%M:%SZ")
-                    if created >= dispatch_ts:
-                        run_id = run["id"]
-                        run_url = run.get("html_url", "")
-                        break
-            if run_id:
-                break
+            for _ in range(36):
+                time.sleep(5)
+                runs_resp = requests.get(
+                    f"https://api.github.com/repos/{repo}/actions/workflows/synthesize_voice.yml/runs",
+                    headers=headers,
+                    params={"per_page": 5},
+                    timeout=15,
+                )
+                if runs_resp.ok:
+                    for run in runs_resp.json().get("workflow_runs", []):
+                        created = datetime.datetime.strptime(run["created_at"], "%Y-%m-%dT%H:%M:%SZ")
+                        if created >= dispatch_ts:
+                            run_id = run["id"]
+                            run_url = run.get("html_url", "")
+                            break
+                if run_id:
+                    break
 
-        if not run_id:
-            raise RuntimeError("Could not locate triggered GitHub Actions workflow run.")
+            if not run_id:
+                raise RuntimeError("Could not locate triggered GitHub Actions workflow run.")
 
-        with jobs_lock:
-            jobs[batch_id]["run_id"] = run_id
-            jobs[batch_id]["run_url"] = run_url
+            with jobs_lock:
+                jobs[batch_id]["run_id"] = run_id
+                jobs[batch_id]["run_url"] = run_url
 
+        done_info = None
         while True:
+            # Check if batch outputs have been pushed by the spinning runner
+            try:
+                done_bytes = gh_download_raw(repo, branch, token, f"outputs/{batch_id}/_DONE.json")
+                done_info = json.loads(done_bytes.decode("utf-8"))
+                break
+            except requests.HTTPError:
+                pass
+
+            # Verify the attached runner hasn't failed/stopped before producing outputs
             r = requests.get(f"https://api.github.com/repos/{repo}/actions/runs/{run_id}", headers=headers, timeout=15)
             if r.ok:
                 data = r.json()
@@ -132,42 +170,38 @@ def cloud_job_worker(batch_id: str, repo: str, branch: str, token: str, scripts:
                 conclusion = data.get("conclusion")
                 with jobs_lock:
                     jobs[batch_id]["status"] = status
-                    jobs[batch_id]["message"] = f"Cloud runner: {status}" + (f" ({conclusion})" if conclusion else "")
+                    jobs[batch_id]["message"] = f"Runner ({status}): waiting for VoiceStudio output..."
                 if status == "completed":
-                    if conclusion != "success":
-                        raise RuntimeError(f"Cloud workflow ended with '{conclusion}'. Check GitHub Actions logs.")
-                    break
-            time.sleep(8)
+                    # One final check in case outputs landed right as runner exited
+                    try:
+                        done_bytes = gh_download_raw(repo, branch, token, f"outputs/{batch_id}/_DONE.json")
+                        done_info = json.loads(done_bytes.decode("utf-8"))
+                        break
+                    except requests.HTTPError:
+                        raise RuntimeError(f"Cloud runner ended ({conclusion}) before finishing batch.")
+
+            time.sleep(6)
+
+        if not done_info.get("ok"):
+            raise RuntimeError(done_info.get("error") or "Cloud synthesis failed.")
 
         with jobs_lock:
             jobs[batch_id]["status"] = "downloading"
             jobs[batch_id]["message"] = "Downloading synthesized .wav files..."
 
-        arts_resp = requests.get(
-            f"https://api.github.com/repos/{repo}/actions/runs/{run_id}/artifacts",
-            headers=headers,
-            timeout=15,
-        )
-        arts_resp.raise_for_status()
-        artifacts = arts_resp.json().get("artifacts", [])
-        target_art = next((a for a in artifacts if a.get("name") == f"voiceovers-{batch_id}"), None)
-        if not target_art:
-            raise RuntimeError("Artifact not found on completed workflow run.")
-
-        zip_resp = requests.get(target_art["archive_download_url"], headers=headers, timeout=120)
-        zip_resp.raise_for_status()
-
         out_dir = os.path.join(DOWNLOADS_DIR, batch_id)
         os.makedirs(out_dir, exist_ok=True)
         files = []
-        with zipfile.ZipFile(io.BytesIO(zip_resp.content)) as zf:
-            zf.extractall(out_dir)
-            files = sorted([f for f in os.listdir(out_dir) if f.lower().endswith((".wav", ".mp3"))])
+        for fname in done_info.get("files", []):
+            wav_bytes = gh_download_raw(repo, branch, token, f"outputs/{batch_id}/{fname}")
+            with open(os.path.join(out_dir, fname), "wb") as wf:
+                wf.write(wav_bytes)
+            files.append(fname)
 
         with jobs_lock:
             jobs[batch_id]["status"] = "completed"
             jobs[batch_id]["files"] = files
-            jobs[batch_id]["message"] = f"Ready! Downloaded {len(files)} voiceover(s)."
+            jobs[batch_id]["message"] = f"Ready! Downloaded {len(files)} voiceover(s) (runner stays warm for 2h)."
     except Exception as exc:
         with jobs_lock:
             jobs[batch_id]["status"] = "failed"
@@ -418,6 +452,16 @@ def api_synthesize():
     scripts = (request.json or {}).get("scripts", [])
     if not scripts:
         return jsonify({"ok": False, "error": "No scripts provided."}), 400
+
+    # Pre-flight check: confirm voice_ref/ exists in the repo before starting a cloud runner
+    ref_check = requests.get(
+        f"https://api.github.com/repos/{cfg['repo']}/contents/voice_ref",
+        headers=gh_headers(cfg["token"]),
+        params={"ref": cfg["branch"]},
+        timeout=15,
+    )
+    if ref_check.status_code != 200 or not ref_check.json():
+        return jsonify({"ok": False, "error": "No reference voice uploaded yet! Upload your voice sample first."}), 400
 
     batch_id = datetime.datetime.now().strftime("batch_%Y%m%d_%H%M%S")
     with jobs_lock:

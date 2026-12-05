@@ -4,14 +4,17 @@ on:
   workflow_dispatch:
     inputs:
       batch_id:
-        description: "Batch ID JSON file inside batches/ (without .json)"
-        required: true
+        description: "Initial batch ID (runner stays alive 2 hours polling for more batches)"
+        required: false
         type: string
+
+permissions:
+  contents: write
 
 jobs:
   synthesize:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 135
 
     steps:
       - name: Checkout repository
@@ -56,15 +59,8 @@ jobs:
       - name: Install requests
         run: pip install requests
 
-      - name: Clone voice and synthesize batch
+      - name: Run 2-hour VoiceStudio queue loop
         env:
           OMNIVOICE_API_KEY: cloud-runner-secret-key
-          BATCH_ID: ${{ inputs.batch_id }}
-        run: python cloud_runner/synthesize_batch.py
-
-      - name: Upload synthesized voiceovers
-        uses: actions/upload-artifact@v4
-        with:
-          name: voiceovers-${{ inputs.batch_id }}
-          path: outputs/${{ inputs.batch_id }}/
-          retention-days: 7
+          KEEP_ALIVE_SECONDS: "7200"
+        run: python cloud_runner/runner_daemon.py
