@@ -1,0 +1,6 @@
+{
+  "batch_id": "batch_20261205_131023",
+  "ok": false,
+  "files": [],
+  "error": "Synthesis failed (500): {\"error\":{\"message\":\"[clone_ref_too_long] Reference audio is 72.1 seconds long; a transcript only works up to 20 seconds. Trim the audio and transcript to a 3-10 second passage. A longer clip needs a speech-to-text model to pick the passage, and none could be loaded; install or select one in Model Catalogue.\",\"type\":\"server_error\",\"param\":null,\"code\":null},\"detail\":\"[clone_ref_too_long] Reference "
+}
