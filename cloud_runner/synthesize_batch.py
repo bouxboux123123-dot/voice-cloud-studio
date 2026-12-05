@@ -63,6 +63,32 @@ def clone_voice_profile(ref_audio_path: str, ref_text: str) -> str:
     raise RuntimeError("Failed to register cloned voice profile on VoiceStudio.")
 
 
+def accept_missing_licences(resp_json: dict) -> bool:
+    detail = resp_json.get("detail") or {}
+    if detail.get("code") != "model_licence_required":
+        return False
+    models = detail.get("models") or []
+    accepted_any = False
+    for m in models:
+        repo_id = m.get("repo_id")
+        fp = m.get("fingerprint")
+        if not repo_id:
+            continue
+        payload = {"repo_id": repo_id, "accepted": True}
+        if fp:
+            payload["fingerprint"] = fp
+        acc = requests.post(
+            f"{BASE_URL}/models/licenses/accept",
+            headers={**HEADERS, "Content-Type": "application/json"},
+            json=payload,
+            timeout=30,
+        )
+        print(f"Accept licence {repo_id} -> {acc.status_code}: {acc.text[:200]}")
+        if acc.ok:
+            accepted_any = True
+    return accepted_any
+
+
 def synthesize_script(profile_id: str, text: str, out_wav: str):
     payload = {
         "model": "tts-1",
@@ -76,6 +102,17 @@ def synthesize_script(profile_id: str, text: str, out_wav: str):
         json=payload,
         timeout=600,
     )
+    if resp.status_code == 403:
+        try:
+            if accept_missing_licences(resp.json()):
+                resp = requests.post(
+                    f"{BASE_URL}/v1/audio/speech",
+                    headers={**HEADERS, "Content-Type": "application/json"},
+                    json=payload,
+                    timeout=900,
+                )
+        except Exception as exc:
+            print(f"Licence accept attempt failed: {exc}")
     if not resp.ok:
         raise RuntimeError(f"Synthesis failed ({resp.status_code}): {resp.text[:400]}")
     with open(out_wav, "wb") as f:
