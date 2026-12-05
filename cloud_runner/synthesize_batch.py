@@ -6,7 +6,7 @@ import requests
 
 BASE_URL = "http://127.0.0.1:3900"
 API_KEY = os.environ.get("OMNIVOICE_API_KEY", "")
-BATCH_ID = os.environ["BATCH_ID"]
+BATCH_ID = os.environ.get("BATCH_ID", "")
 HEADERS = {"Authorization": f"Bearer {API_KEY}"} if API_KEY else {}
 
 
