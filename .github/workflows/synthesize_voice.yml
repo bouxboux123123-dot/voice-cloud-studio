@@ -31,6 +31,11 @@ jobs:
           OMNIVOICE_API_KEY: cloud-runner-secret-key
         run: |
           mkdir -p /tmp/omnivoice_data
+          for p in 1 2 3; do
+            if docker pull ghcr.io/debpalash/voicestudio:stable; then break; fi
+            echo "docker pull retry $p..."
+            sleep 5
+          done
           docker run -d --name voicestudio \
             -p 127.0.0.1:3900:3900 \
             -e OMNIVOICE_API_KEY="${OMNIVOICE_API_KEY}" \
