@@ -19,6 +19,9 @@ def find_ref_audio():
     ref_dir = "voice_ref"
     if not os.path.isdir(ref_dir):
         raise FileNotFoundError("Missing voice_ref/ directory in repository.")
+    preferred = os.path.join(ref_dir, "ref_audio.wav")
+    if os.path.isfile(preferred):
+        return preferred
     for fname in sorted(os.listdir(ref_dir)):
         if fname.lower().endswith((".wav", ".mp3", ".m4a", ".ogg", ".flac")):
             return os.path.join(ref_dir, fname)

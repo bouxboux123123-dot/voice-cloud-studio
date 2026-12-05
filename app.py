@@ -347,6 +347,7 @@ async function uploadRef() {
   const res = await fetch('/api/upload_ref', { method: 'POST', body: fd });
   const d = await res.json();
   document.getElementById('refMsg').innerText = d.ok ? 'Uploaded to voice_ref/!' : (d.error || 'Upload failed');
+  if (d.ok) { fileInput.value = ''; }
   return !!d.ok;
 }
 
@@ -462,6 +463,22 @@ def api_upload_ref():
             upload_bytes = raw
 
     try:
+        # Remove any stale ref_audio.* files with a different filename so VoiceStudio always uses the latest clip
+        existing_ref = requests.get(
+            f"https://api.github.com/repos/{cfg['repo']}/contents/voice_ref",
+            headers=gh_headers(cfg["token"]),
+            params={"ref": cfg["branch"]},
+            timeout=15,
+        )
+        if existing_ref.status_code == 200:
+            for item in existing_ref.json():
+                if item["path"].startswith("voice_ref/ref_audio") and item["path"] != upload_name:
+                    requests.delete(
+                        f"https://api.github.com/repos/{cfg['repo']}/contents/{item['path']}",
+                        headers=gh_headers(cfg["token"]),
+                        json={"message": f"Remove stale {item['name']}", "sha": item["sha"], "branch": cfg["branch"]},
+                        timeout=15,
+                    )
         gh_put_file(cfg["repo"], cfg["branch"], cfg["token"], upload_name, upload_bytes, "Upload reference voice audio")
         if ref_text:
             gh_put_file(cfg["repo"], cfg["branch"], cfg["token"], "voice_ref/ref_text.txt", ref_text.encode("utf-8"), "Upload reference voice transcript")
