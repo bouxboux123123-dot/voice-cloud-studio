@@ -1,0 +1,6 @@
+{
+  "batch_id": "batch_20261205_120122",
+  "ok": false,
+  "files": [],
+  "error": "Synthesis failed (403): {\"error\":{\"message\":\"Licence not accepted for k2-fsa/OmniVoice, eustlb/higgs-audio-v2-tokenizer. Review and accept it in Model Catalogue.\",\"type\":\"permission_error\",\"param\":\"model\",\"code\":\"model_licence_required\"},\"detail\":{\"code\":\"model_licence_required\",\"message\":\"Licence not accepted for k2-fsa/OmniVoice, eustlb/higgs-audio-v2-tokenizer. Review and accept it in Model Catalogue.\",\"models\":[{\"rep"
+}
