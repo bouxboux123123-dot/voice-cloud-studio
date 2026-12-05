@@ -35,7 +35,7 @@ def read_ref_text():
 
 def clone_voice_profile(ref_audio_path: str, ref_text: str) -> str:
     # Inspect OpenAPI schema to pick the matching clone/profile endpoint cleanly
-    schema = requests.get(f"{BASE_URL}/openapi.json", timeout=15).json()
+    schema = requests.get(f"{BASE_URL}/openapi.json", headers=HEADERS, timeout=15).json()
     paths = schema.get("paths", {})
     print("Available VoiceStudio paths:", list(paths.keys()))
 

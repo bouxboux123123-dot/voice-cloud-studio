@@ -37,13 +37,16 @@ jobs:
 
           echo "Waiting for VoiceStudio API on port 3900..."
           for i in $(seq 1 60); do
-            if curl -fsS http://127.0.0.1:3900/openapi.json >/dev/null 2>&1; then
+            if curl -fsS -H "Authorization: Bearer ${OMNIVOICE_API_KEY}" http://127.0.0.1:3900/openapi.json >/dev/null 2>&1; then
               echo "VoiceStudio ready!"
               break
             fi
             sleep 3
           done
-          curl -fsS http://127.0.0.1:3900/openapi.json >/dev/null
+          if ! curl -fsS -H "Authorization: Bearer ${OMNIVOICE_API_KEY}" http://127.0.0.1:3900/openapi.json >/dev/null; then
+            docker logs voicestudio || true
+            exit 1
+          fi
 
       - name: Setup Python
         uses: actions/setup-python@v5
