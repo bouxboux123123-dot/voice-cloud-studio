@@ -1,0 +1,67 @@
+name: Cloud VoiceStudio Synthesis
+
+on:
+  workflow_dispatch:
+    inputs:
+      batch_id:
+        description: "Batch ID JSON file inside batches/ (without .json)"
+        required: true
+        type: string
+
+jobs:
+  synthesize:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Cache VoiceStudio model weights
+        uses: actions/cache@v4
+        with:
+          path: /tmp/omnivoice_data
+          key: voicestudio-weights-v1
+
+      - name: Start VoiceStudio Docker (CPU)
+        env:
+          OMNIVOICE_API_KEY: cloud-runner-secret-key
+        run: |
+          mkdir -p /tmp/omnivoice_data
+          docker run -d --name voicestudio \
+            -p 127.0.0.1:3900:3900 \
+            -e OMNIVOICE_API_KEY="${OMNIVOICE_API_KEY}" \
+            -e OMNIVOICE_DATA_DIR=/app/omnivoice_data \
+            -v /tmp/omnivoice_data:/app/omnivoice_data \
+            ghcr.io/debpalash/voicestudio:stable
+
+          echo "Waiting for VoiceStudio API on port 3900..."
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:3900/openapi.json >/dev/null 2>&1; then
+              echo "VoiceStudio ready!"
+              break
+            fi
+            sleep 3
+          done
+          curl -fsS http://127.0.0.1:3900/openapi.json >/dev/null
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install requests
+        run: pip install requests
+
+      - name: Clone voice and synthesize batch
+        env:
+          OMNIVOICE_API_KEY: cloud-runner-secret-key
+          BATCH_ID: ${{ inputs.batch_id }}
+        run: python cloud_runner/synthesize_batch.py
+
+      - name: Upload synthesized voiceovers
+        uses: actions/upload-artifact@v4
+        with:
+          name: voiceovers-${{ inputs.batch_id }}
+          path: outputs/${{ inputs.batch_id }}/
+          retention-days: 7
