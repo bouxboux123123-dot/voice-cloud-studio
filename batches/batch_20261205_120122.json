@@ -1,0 +1,10 @@
+{
+  "batch_id": "batch_20261205_120122",
+  "created_at": "2026-12-05T18:01:22.382363",
+  "scripts": [
+    {
+      "title": "story_1",
+      "text": "A magnet can't make electricity. Leave one next to a wire all day, and you get exactly zero.\n\nSo how does every power plant make electricity from magnets? Michael Faraday worked it out in eighteen thirty-one. Let's follow one magnet.\n\nFirst, hold the magnet still beside a coil of wire. The meter reads zero. The field is strong, but it isn't changing. Yet push the magnet into the coil, and the needle jumps.\n\nPull it out, and the needle jumps the other way. Stop, and it drops back to zero. So it isn't the field that matters. It's the change.\n\nMove the magnet faster, and the current gets bigger. Wind the coil with ten times more loops, and you get ten times more voltage. Same magnet, same hand.\n\nHere's the catch. The current you create pushes back. Its own magnetic field resists the magnet, so you have to keep doing work to move it. That push is where the energy comes from.\n\nNow zoom out to a power plant. Steam or water spins a turbine, and the turbine spins magnets past coils fifty or sixty times every second. No fuel touches the wire. Motion does the work.\n\nReal generators use electromagnets, but the principle is the same. So yeah, a magnet alone makes nothing. A magnet that moves makes everything we plug in.\n\nSend this to someone who thinks magnets make power by themselves, and comment which you want next: motors or transformers."
+    }
+  ]
+}
