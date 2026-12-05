@@ -3,6 +3,8 @@ import datetime
 import io
 import json
 import os
+import subprocess
+import tempfile
 import threading
 import time
 import zipfile
@@ -442,8 +444,25 @@ def api_upload_ref():
     raw = f.read()
     ref_text = (request.form.get("ref_text") or "").strip()
 
+    # Auto-trim any reference audio to <= 9.5s clean mono WAV so VoiceStudio cloning never hits clone_ref_too_long
+    with tempfile.TemporaryDirectory() as tmpdir:
+        in_path = os.path.join(tmpdir, f"in{ext}")
+        out_path = os.path.join(tmpdir, "ref_audio.wav")
+        with open(in_path, "wb") as tf:
+            tf.write(raw)
+        trim_res = subprocess.run(
+            ["ffmpeg", "-y", "-i", in_path, "-t", "9.5", "-ar", "24000", "-ac", "1", out_path],
+            capture_output=True,
+        )
+        if trim_res.returncode == 0 and os.path.exists(out_path):
+            upload_name = "voice_ref/ref_audio.wav"
+            upload_bytes = open(out_path, "rb").read()
+        else:
+            upload_name = f"voice_ref/ref_audio{ext}"
+            upload_bytes = raw
+
     try:
-        gh_put_file(cfg["repo"], cfg["branch"], cfg["token"], f"voice_ref/ref_audio{ext}", raw, "Upload reference voice audio")
+        gh_put_file(cfg["repo"], cfg["branch"], cfg["token"], upload_name, upload_bytes, "Upload reference voice audio")
         if ref_text:
             gh_put_file(cfg["repo"], cfg["branch"], cfg["token"], "voice_ref/ref_text.txt", ref_text.encode("utf-8"), "Upload reference voice transcript")
         return jsonify({"ok": True})

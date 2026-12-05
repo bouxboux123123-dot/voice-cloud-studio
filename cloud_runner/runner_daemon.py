@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import subprocess
@@ -9,6 +10,17 @@ from synthesize_batch import clone_voice_profile, find_ref_audio, read_ref_text,
 
 KEEP_ALIVE_SECONDS = int(os.environ.get("KEEP_ALIVE_SECONDS", "7200"))  # 2 hours
 POLL_INTERVAL = 10
+
+
+def voice_ref_signature() -> str:
+    h = hashlib.sha256()
+    if os.path.isdir("voice_ref"):
+        for name in sorted(os.listdir("voice_ref")):
+            p = os.path.join("voice_ref", name)
+            if os.path.isfile(p):
+                h.update(name.encode())
+                h.update(open(p, "rb").read())
+    return h.hexdigest()
 
 
 def run_git(*args):
@@ -45,10 +57,12 @@ def process_pending_batches(profile_id_box: list):
         if os.path.exists(done_marker):
             continue
 
-        if profile_id_box[0] is None:
+        current_sig = voice_ref_signature()
+        if profile_id_box[0] is None or profile_id_box[1] != current_sig:
             ref_audio = find_ref_audio()
             ref_text = read_ref_text()
             profile_id_box[0] = clone_voice_profile(ref_audio, ref_text)
+            profile_id_box[1] = current_sig
 
         batch_path = os.path.join("batches", fname)
         with open(batch_path, "r", encoding="utf-8") as f:
@@ -86,7 +100,7 @@ def main():
     run_git("config", "user.email", "runner@users.noreply.github.com")
 
     start_ts = time.time()
-    profile_id_box = [None]
+    profile_id_box = [None, ""]
     print(f"VoiceStudio 2-hour runner started (keep-alive={KEEP_ALIVE_SECONDS}s)...")
 
     while (time.time() - start_ts) < KEEP_ALIVE_SECONDS:
