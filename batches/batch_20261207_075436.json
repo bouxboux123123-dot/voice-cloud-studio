@@ -1,0 +1,10 @@
+{
+  "batch_id": "batch_20261207_075436",
+  "created_at": "2026-12-07T13:54:36.624864",
+  "scripts": [
+    {
+      "title": "story_1",
+      "text": "How do the gates at the supermarket exit know you didn't pay? They don't. They have no idea whether you paid. They're just listening. Some products, like razor blades, have a small, stiff label hidden on them or inside the packaging. And in that label, there's no chip and no battery. Just two thin strips of metal. Imagine you're walking out with razor blades you forgot to pay for. The top strip is a special metal that stretches and shrinks a tiny bit when a magnetic field hits it. It's about 38 millimeters long, thinner than paper. The top strip is a special metal that stretches and shrinks a tiny bit when a magnetic field hits it. It's about 38 millimeters long, thinner than paper, and that length makes it vibrate 58,000 times a second. The strip under it is a small magnet, and it's what tunes the top strip to that exact note. As you step between the gates, they fire a short magnetic burst at that same 58,000 times a second, then go quiet and listen. The burst sets the strip in your bag vibrating, and because it lies loose in its case, it keeps ringing after the burst stops, like a tuning fork after you strike it. That ringing sends out its own tiny magnetic signal, and the gates catch it in the silence. Right note, burst after burst, and the alarm goes off.\n\nSo what changes when you pay? At the checkout, the box passes over a pad that wipes out the little magnet. The top strip falls out of tune, rings at a different note and much more quietly, and the gates stop recognizing it. That's also why the alarm sometimes goes off when you did pay, the sticker missed the pad, the magnet is still there, and the strip still rings. Some shops use flat paper stickers instead, a printed coil with its own note, and the checkout kills those by breaking a tiny part of the circuit. So the gates never checked your receipt. They only listened for a strip of metal, and paying is what silenced it."
+    }
+  ]
+}
