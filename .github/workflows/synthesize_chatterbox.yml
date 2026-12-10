@@ -1,0 +1,47 @@
+name: Cloud Chatterbox Synthesis
+
+on:
+  workflow_dispatch:
+    inputs:
+      batch_id:
+        description: "Initial batch ID (runner stays alive 2 hours polling for more batches)"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  synthesize:
+    runs-on: ubuntu-latest
+    timeout-minutes: 135
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Cache pip & Hugging Face models
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/pip
+            ~/.cache/huggingface
+          key: chatterbox-v1-${{ runner.os }}
+
+      - name: Install Chatterbox TTS & FFmpeg
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          pip install --upgrade pip
+          pip install chatterbox-tts requests
+
+      - name: Run 2-hour Chatterbox queue loop
+        env:
+          KEEP_ALIVE_SECONDS: "7200"
+          CB_EXAGGERATION: "0.5"
+          CB_CFG_WEIGHT: "0.45"
+        run: python cloud_runner/chatterbox_batch.py

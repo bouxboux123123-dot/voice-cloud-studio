@@ -57,16 +57,18 @@ def process_pending_batches(profile_id_box: list):
         if os.path.exists(done_marker):
             continue
 
+        batch_path = os.path.join("batches", fname)
+        with open(batch_path, "r", encoding="utf-8") as f:
+            batch = json.load(f)
+        if batch.get("engine", "omnivoice") != "omnivoice":
+            continue
+
         current_sig = voice_ref_signature()
         if profile_id_box[0] is None or profile_id_box[1] != current_sig:
             ref_audio = find_ref_audio()
             ref_text = read_ref_text()
             profile_id_box[0] = clone_voice_profile(ref_audio, ref_text)
             profile_id_box[1] = current_sig
-
-        batch_path = os.path.join("batches", fname)
-        with open(batch_path, "r", encoding="utf-8") as f:
-            batch = json.load(f)
 
         scripts = batch.get("scripts", [])
         out_dir = os.path.join("outputs", batch_id)

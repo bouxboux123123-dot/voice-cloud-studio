@@ -66,8 +66,12 @@ def gh_put_file(repo: str, branch: str, token: str, repo_path: str, raw_bytes: b
         raise RuntimeError(f"GitHub upload failed ({resp.status_code}): {resp.text[:300]}")
 
 
-def gh_dispatch_workflow(repo: str, branch: str, token: str, batch_id: str):
-    url = f"https://api.github.com/repos/{repo}/actions/workflows/synthesize_voice.yml/dispatches"
+def workflow_for_engine(engine: str) -> str:
+    return "synthesize_chatterbox.yml" if engine == "chatterbox" else "synthesize_voice.yml"
+
+
+def gh_dispatch_workflow(repo: str, branch: str, token: str, batch_id: str, workflow_file: str):
+    url = f"https://api.github.com/repos/{repo}/actions/workflows/{workflow_file}/dispatches"
     resp = requests.post(
         url,
         headers=gh_headers(token),
@@ -78,9 +82,9 @@ def gh_dispatch_workflow(repo: str, branch: str, token: str, batch_id: str):
         raise RuntimeError(f"Workflow dispatch failed ({resp.status_code}): {resp.text[:300]}")
 
 
-def find_active_runner(repo: str, headers: dict):
+def find_active_runner(repo: str, headers: dict, workflow_file: str):
     resp = requests.get(
-        f"https://api.github.com/repos/{repo}/actions/workflows/synthesize_voice.yml/runs",
+        f"https://api.github.com/repos/{repo}/actions/workflows/{workflow_file}/runs",
         headers=headers,
         params={"per_page": 10},
         timeout=15,
@@ -100,39 +104,40 @@ def gh_download_raw(repo: str, branch: str, token: str, repo_path: str) -> bytes
     return resp.content
 
 
-def cloud_job_worker(batch_id: str, repo: str, branch: str, token: str, scripts: list):
+def cloud_job_worker(batch_id: str, repo: str, branch: str, token: str, scripts: list, engine: str = "chatterbox"):
     headers = gh_headers(token)
+    wf_file = workflow_for_engine(engine)
     try:
         with jobs_lock:
             jobs[batch_id]["status"] = "uploading"
-            jobs[batch_id]["message"] = "Uploading script batch to GitHub..."
+            jobs[batch_id]["message"] = f"Uploading script batch ({engine}) to GitHub..."
 
         batch_bytes = json.dumps(
-            {"batch_id": batch_id, "created_at": datetime.datetime.utcnow().isoformat(), "scripts": scripts},
+            {"batch_id": batch_id, "engine": engine, "created_at": datetime.datetime.utcnow().isoformat(), "scripts": scripts},
             indent=2,
             ensure_ascii=False,
         ).encode("utf-8")
-        gh_put_file(repo, branch, token, f"batches/{batch_id}.json", batch_bytes, f"Add voice batch {batch_id}")
+        gh_put_file(repo, branch, token, f"batches/{batch_id}.json", batch_bytes, f"Add {engine} batch {batch_id}")
 
-        run_id, run_url, runner_state = find_active_runner(repo, headers)
+        run_id, run_url, runner_state = find_active_runner(repo, headers, wf_file)
         if run_id:
             with jobs_lock:
                 jobs[batch_id]["status"] = runner_state
                 jobs[batch_id]["run_id"] = run_id
                 jobs[batch_id]["run_url"] = run_url
-                jobs[batch_id]["message"] = f"Attached to active 2h VoiceStudio runner ({runner_state})..."
+                jobs[batch_id]["message"] = f"Attached to active 2h {engine} runner ({runner_state})..."
         else:
             with jobs_lock:
                 jobs[batch_id]["status"] = "dispatching"
-                jobs[batch_id]["message"] = "No runner spinning — starting 2h VoiceStudio cloud runner..."
+                jobs[batch_id]["message"] = f"No runner spinning — starting 2h {engine} cloud runner..."
 
             dispatch_ts = datetime.datetime.utcnow() - datetime.timedelta(seconds=5)
-            gh_dispatch_workflow(repo, branch, token, batch_id)
+            gh_dispatch_workflow(repo, branch, token, batch_id, wf_file)
 
             for _ in range(36):
                 time.sleep(5)
                 runs_resp = requests.get(
-                    f"https://api.github.com/repos/{repo}/actions/workflows/synthesize_voice.yml/runs",
+                    f"https://api.github.com/repos/{repo}/actions/workflows/{wf_file}/runs",
                     headers=headers,
                     params={"per_page": 5},
                     timeout=15,
@@ -287,6 +292,11 @@ HTML_PAGE = """<!DOCTYPE html>
       <span>📝 Script Batch</span>
       <button class="sec" onclick="addScript()">+ Add Script</button>
     </h2>
+    <label>Voice Engine</label>
+    <select id="engineSelect" style="width:100%; background:#10131a; border:1px solid #2d3548; color:#fff; border-radius:9px; padding:10px 12px; font-size:13px; margin-bottom:12px;">
+      <option value="chatterbox">✨ Chatterbox (English • Natural ElevenLabs Style + Saved Voice)</option>
+      <option value="omnivoice">🌍 OmniVoice (VoiceStudio • Darija + 600 Languages)</option>
+    </select>
     <div id="scriptsContainer"></div>
     <button id="runBtn" onclick="startBatch()">🚀 Start Cloud Synthesis</button>
   </div>
@@ -367,10 +377,11 @@ async function startBatch() {
     if (!ok) { btn.disabled = false; return; }
   }
 
+  const engine = document.getElementById('engineSelect').value;
   const res = await fetch('/api/synthesize', {
     method: 'POST',
     headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({ scripts })
+    body: JSON.stringify({ scripts, engine })
   });
   const d = await res.json();
   btn.disabled = false;
@@ -472,7 +483,7 @@ def api_upload_ref():
         )
         if existing_ref.status_code == 200:
             for item in existing_ref.json():
-                if item["path"].startswith("voice_ref/ref_audio") and item["path"] != upload_name:
+                if (item["path"].startswith("voice_ref/ref_audio") and item["path"] != upload_name) or item["name"].startswith("chatterbox_conds"):
                     requests.delete(
                         f"https://api.github.com/repos/{cfg['repo']}/contents/{item['path']}",
                         headers=gh_headers(cfg["token"]),
@@ -493,6 +504,9 @@ def api_synthesize():
     if not cfg.get("repo") or not cfg.get("token"):
         return jsonify({"ok": False, "error": "Save GitHub repo and token in Settings first."}), 400
     scripts = (request.json or {}).get("scripts", [])
+    engine = str((request.json or {}).get("engine", "chatterbox")).strip().lower()
+    if engine not in ("chatterbox", "omnivoice"):
+        engine = "chatterbox"
     if not scripts:
         return jsonify({"ok": False, "error": "No scripts provided."}), 400
 
@@ -520,7 +534,7 @@ def api_synthesize():
 
     t = threading.Thread(
         target=cloud_job_worker,
-        args=(batch_id, cfg["repo"], cfg["branch"], cfg["token"], scripts),
+        args=(batch_id, cfg["repo"], cfg["branch"], cfg["token"], scripts, engine),
         daemon=True,
     )
     t.start()
