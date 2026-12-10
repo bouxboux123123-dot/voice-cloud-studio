@@ -1,0 +1,47 @@
+{
+  "batch_id": "batch_20261210_092322",
+  "engine": "chatterbox",
+  "created_at": "2026-12-10T15:23:22.348620",
+  "scripts": [
+    {
+      "title": "01 — Why time feels faster as you get older",
+      "text": "This table saw cuts through hardwood all day, but the moment it touches your finger, it stops. So how does it know the difference? It doesn't look for your finger. It feels the electricity in your body. Imagine you're pushing a board through and your thumb slips toward the blade. The saw keeps a tiny electrical signal running through the blade the whole time it spins. Dry wood barely conducts, so when wood touches the teeth, that signal stays the same. But your body is mostly salty water, so it conducts, so when wood touches the teeth, that signal stays the same. But your body is mostly salty water, so it conducts. The instant your skin touches a tooth, some of that signal flows into you and the saw sees it drop. That drop fires the brake. A burst of current melts a thin wire that's holding back a spring, and the spring slams a block of aluminum into the teeth. The teeth bite into the soft metal and the blade stops dead. Then the blade's own spin drags it down below the table, away from your hand. SawStop says all of it happens in less than five milliseconds. The inventor, a physicist and woodworker named Steve Gass, showed it off by pushing hot dogs into the spinning blade. They came out with a nick you could fix with a bandage. But wet\n\nWhen you’re young, almost everything is new. Your brain stores more first experiences, so time can feel longer in memory. But as routines repeat, fewer moments stand out. Your days may feel shorter because they become harder to distinguish. Want life to feel bigger? Make room for new experiences."
+    },
+    {
+      "title": "02 — The tiny decision that changes everything",
+      "text": "Big changes rarely start big. They start with one small action, repeated. One page becomes a book. One walk becomes a routine. One saved coin becomes a habit. The secret isn’t the size of your first step. It’s whether you keep taking it."
+    },
+    {
+      "title": "03 — Why free things can cost you more",
+      "text": "Free doesn’t always mean cheap. A free app might cost you attention. A free trial might become a subscription. A free delivery offer might encourage you to buy more. The real price isn’t always money. Sometimes, it’s what you give up without noticing."
+    },
+    {
+      "title": "04 — Why glass is almost invisible",
+      "text": "Glass looks invisible because much of the light passes straight through it. But not all of it. Some light reflects off the surface, and some bends as it enters. That’s why you can see glass at certain angles. It isn’t invisible. It’s just letting most light through."
+    },
+    {
+      "title": "05 — Why your brain remembers embarrassing moments",
+      "text": "Ever remember something embarrassing from years ago? Your brain pays attention to emotionally intense moments, especially when they involve social mistakes. It may replay them as a warning, even when the danger is long gone. The memory feels huge. But that doesn’t mean anyone else is still thinking about it."
+    },
+    {
+      "title": "06 — What happens when you press Send?",
+      "text": "You press Send. Your message is broken into digital data, then travels through networks of routers and cables. It may cross several locations before reaching its destination. The other phone rebuilds the message on screen. What feels instant is actually a journey through infrastructure."
+    },
+    {
+      "title": "07 — The snowball effect of compound interest",
+      "text": "Compound interest means your growth can start earning growth of its own. You earn interest on your original amount, then on the interest already added. Early on, the difference looks small. Over time, it can become powerful. The snowball grows because it keeps adding to itself."
+    },
+    {
+      "title": "08 — Why AI can sound confident and still be wrong",
+      "text": "AI can produce a fluent answer without truly knowing it’s correct. It generates likely patterns from what it learned, not a guarantee of truth. That means a polished explanation can still contain mistakes. Treat confidence as presentation, not proof. Important claims still need checking."
+    },
+    {
+      "title": "09 — What if Earth suddenly stopped spinning?",
+      "text": "Imagine Earth suddenly stopped rotating. The ground would stop, but the atmosphere and everything not firmly held would keep moving due to inertia. The result would be catastrophic. Earth’s rotation is part of the motion we live with every second, even when we barely notice it."
+    },
+    {
+      "title": "10 — Why too many choices make decisions harder",
+      "text": "More choices sound like more freedom. But too many options can make decisions harder. You compare, hesitate, and worry about missing something better. Sometimes the easiest way forward isn’t finding the perfect choice. It’s narrowing the options and deciding what matters most."
+    }
+  ]
+}
