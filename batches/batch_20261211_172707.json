@@ -1,0 +1,11 @@
+{
+  "batch_id": "batch_20261211_172707",
+  "engine": "chatterbox",
+  "created_at": "2026-12-11T23:27:07.119091",
+  "scripts": [
+    {
+      "title": "Octopus RNA, Day 3",
+      "text": "When the water turns cold, octopuses change the proteins their neurons make.\n\nThey don't rewrite their DNA. They edit the RNA copy instead.\n\nMost animals rarely do this. Octopuses do it to most of their neural proteins.\n\nWhy? Scientists kept octopuses at 22 degrees Celsius and at 13. In the cold, editing rose at over 13,000 sites.\n\nOne edit changes how a protein moves cargo inside cells. Another changes how a signaling protein binds calcium.\n\nThe shifts begin within hours, and wild octopuses show them too.\n\nSame DNA. Different proteins."
+    }
+  ]
+}
