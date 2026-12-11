@@ -1,0 +1,11 @@
+{
+  "batch_id": "batch_20261211_130836",
+  "engine": "chatterbox",
+  "created_at": "2026-12-11T19:08:36.018499",
+  "scripts": [
+    {
+      "title": "Blue LED, final",
+      "text": "You probably don't know that most white LED bulbs secretly have a blue chip inside.\n\nThe chip only makes blue light. A phosphor coating turns part of it into other colors, and your eye blends them into white.\n\nRed and green LEDs were already common. Blue was the missing piece.\n\nAnd blue was brutal. Nobody could grow gallium nitride crystals good enough to glow.\n\nMost labs bet on a different material. A few scientists stuck with gallium nitride anyway.\n\nOne of them noticed, by accident, that the crystal glowed brighter under an electron microscope. That clue unlocked the layer the LED needed.\n\nIn 2014, they won the Nobel Prize in Physics.\n\nBecause they ignored the favorite, the bulb above you can last up to 100 times longer than the one it replaced."
+    }
+  ]
+}
