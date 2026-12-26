@@ -92,6 +92,7 @@ def accept_missing_licences(resp_json: dict) -> bool:
     models = detail.get("models") or []
     accept_paths = _discover_license_accept_paths()
     accepted_any = False
+    last_err = "no models in detail"
     for m in models:
         repo_id = m.get("repo_id")
         fp = m.get("fingerprint")
@@ -109,12 +110,16 @@ def accept_missing_licences(resp_json: dict) -> bool:
                     json=payload,
                     timeout=30,
                 )
-                print(f"Accept licence {repo_id} via {method} {path} -> {acc.status_code}: {acc.text[:200]}")
+                msg = f"Accept licence {repo_id} via {method} {path} -> {acc.status_code}: {acc.text[:200]}"
+                print(msg, file=sys.stderr)
+                last_err = msg
                 if acc.ok:
                     accepted_any = True
                     break
             if accepted_any:
                 break
+    if not accepted_any:
+        raise RuntimeError(f"Could not accept licence: {last_err}")
     return accepted_any
 
 
