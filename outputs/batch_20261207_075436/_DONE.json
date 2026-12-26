@@ -1,0 +1,6 @@
+{
+  "batch_id": "batch_20261207_075436",
+  "ok": false,
+  "files": [],
+  "error": "Synthesis failed (503): {\"error\":{\"message\":\"TTS engine 'omnivoice' could not load its model. On a first run this is the weight download failing rather than generation \u2014 check the engine's Weights list in Model Catalogue, then retry.\",\"type\":\"server_error\",\"param\":null,\"code\":null},\"detail\":\"TTS engine 'omnivoice' could not load its model. On a first run this is the weight download failing rather than generation \u2014 check "
+}
