@@ -69,11 +69,28 @@ def clone_voice_profile(ref_audio_path: str, ref_text: str) -> str:
     raise RuntimeError("Failed to register cloned voice profile on VoiceStudio.")
 
 
+def _discover_license_accept_paths() -> list:
+    paths = []
+    try:
+        r = requests.get(f"{BASE_URL}/openapi.json", headers=HEADERS, timeout=15)
+        if r.ok:
+            for p, methods in (r.json().get("paths") or {}).items():
+                if "licen" in p.lower() and "post" in {m.lower() for m in (methods or {})}:
+                    paths.append(p)
+    except Exception as exc:
+        print(f"openapi.json lookup failed: {exc}")
+    for fallback in ("/models/licenses/accept", "/models/licences/accept", "/v1/models/licenses/accept", "/v1/models/licences/accept"):
+        if fallback not in paths:
+            paths.append(fallback)
+    return paths
+
+
 def accept_missing_licences(resp_json: dict) -> bool:
     detail = resp_json.get("detail") or {}
-    if detail.get("code") != "model_licence_required":
+    if not isinstance(detail, dict) or detail.get("code") != "model_licence_required":
         return False
     models = detail.get("models") or []
+    accept_paths = _discover_license_accept_paths()
     accepted_any = False
     for m in models:
         repo_id = m.get("repo_id")
@@ -83,15 +100,17 @@ def accept_missing_licences(resp_json: dict) -> bool:
         payload = {"repo_id": repo_id, "accepted": True}
         if fp:
             payload["fingerprint"] = fp
-        acc = requests.post(
-            f"{BASE_URL}/models/licenses/accept",
-            headers={**HEADERS, "Content-Type": "application/json"},
-            json=payload,
-            timeout=30,
-        )
-        print(f"Accept licence {repo_id} -> {acc.status_code}: {acc.text[:200]}")
-        if acc.ok:
-            accepted_any = True
+        for path in accept_paths:
+            acc = requests.post(
+                f"{BASE_URL}{path}",
+                headers={**HEADERS, "Content-Type": "application/json"},
+                json=payload,
+                timeout=30,
+            )
+            print(f"Accept licence {repo_id} via {path} -> {acc.status_code}: {acc.text[:200]}")
+            if acc.ok:
+                accepted_any = True
+                break
     return accepted_any
 
 
