@@ -3,6 +3,7 @@ import io
 import os
 import re
 import sys
+import time
 import wave
 import requests
 
@@ -133,23 +134,30 @@ def _synthesize_chunk(profile_id: str, text: str) -> bytes:
         "input": text,
         "response_format": "wav",
     }
-    resp = requests.post(
-        f"{BASE_URL}/v1/audio/speech",
-        headers={**HEADERS, "Content-Type": "application/json"},
-        json=payload,
-        timeout=600,
-    )
-    if resp.status_code == 403:
-        try:
-            if accept_missing_licences(resp.json()):
-                resp = requests.post(
-                    f"{BASE_URL}/v1/audio/speech",
-                    headers={**HEADERS, "Content-Type": "application/json"},
-                    json=payload,
-                    timeout=900,
-                )
-        except Exception as exc:
-            print(f"Licence accept attempt failed: {exc}")
+    resp = None
+    for attempt in range(1, 4):
+        resp = requests.post(
+            f"{BASE_URL}/v1/audio/speech",
+            headers={**HEADERS, "Content-Type": "application/json"},
+            json=payload,
+            timeout=600,
+        )
+        if resp.status_code == 403:
+            try:
+                if accept_missing_licences(resp.json()):
+                    resp = requests.post(
+                        f"{BASE_URL}/v1/audio/speech",
+                        headers={**HEADERS, "Content-Type": "application/json"},
+                        json=payload,
+                        timeout=900,
+                    )
+            except Exception as exc:
+                print(f"Licence accept attempt failed: {exc}")
+        if resp.status_code == 503 and attempt < 3:
+            print(f"503 from VoiceStudio (attempt {attempt}/3), retrying in 15s...")
+            time.sleep(15)
+            continue
+        break
     if not resp.ok:
         raise RuntimeError(f"Synthesis failed ({resp.status_code}): {resp.text[:400]}")
     return resp.content

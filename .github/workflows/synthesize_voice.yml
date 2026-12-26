@@ -24,7 +24,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: /tmp/omnivoice_data
-          key: voicestudio-weights-v1
+          key: voicestudio-weights-v2
 
       - name: Start VoiceStudio Docker (CPU)
         env:
