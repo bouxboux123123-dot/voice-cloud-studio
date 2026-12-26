@@ -75,7 +75,7 @@ def _discover_license_accept_paths() -> list:
         r = requests.get(f"{BASE_URL}/openapi.json", headers=HEADERS, timeout=15)
         if r.ok:
             for p, methods in (r.json().get("paths") or {}).items():
-                if "licen" in p.lower() and "post" in {m.lower() for m in (methods or {})}:
+                if "licen" in p.lower() and any(m.lower() in ("post", "put") for m in (methods or {})):
                     paths.append(p)
     except Exception as exc:
         print(f"openapi.json lookup failed: {exc}")
@@ -101,15 +101,19 @@ def accept_missing_licences(resp_json: dict) -> bool:
         if fp:
             payload["fingerprint"] = fp
         for path in accept_paths:
-            acc = requests.post(
-                f"{BASE_URL}{path}",
-                headers={**HEADERS, "Content-Type": "application/json"},
-                json=payload,
-                timeout=30,
-            )
-            print(f"Accept licence {repo_id} via {path} -> {acc.status_code}: {acc.text[:200]}")
-            if acc.ok:
-                accepted_any = True
+            for method in ("POST", "PUT"):
+                acc = requests.request(
+                    method,
+                    f"{BASE_URL}{path}",
+                    headers={**HEADERS, "Content-Type": "application/json"},
+                    json=payload,
+                    timeout=30,
+                )
+                print(f"Accept licence {repo_id} via {method} {path} -> {acc.status_code}: {acc.text[:200]}")
+                if acc.ok:
+                    accepted_any = True
+                    break
+            if accepted_any:
                 break
     return accepted_any
 
