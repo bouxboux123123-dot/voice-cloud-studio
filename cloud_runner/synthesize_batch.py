@@ -1,7 +1,9 @@
 import json
+import io
 import os
 import re
 import sys
+import wave
 import requests
 
 BASE_URL = "http://127.0.0.1:3900"
@@ -92,7 +94,39 @@ def accept_missing_licences(resp_json: dict) -> bool:
     return accepted_any
 
 
-def synthesize_script(profile_id: str, text: str, out_wav: str):
+def split_text_into_chunks(text: str, max_chars: int = 3800) -> list:
+    """Split text into chunks of at most max_chars, preferring sentence/newline boundaries."""
+    text = text.strip()
+    if len(text) <= max_chars:
+        return [text]
+
+    chunks = []
+    while len(text) > max_chars:
+        window = text[:max_chars]
+        # Prefer splitting at sentence end or newline, then space
+        split_at = max(
+            window.rfind("\n"),
+            window.rfind(". "),
+            window.rfind("! "),
+            window.rfind("? "),
+        )
+        if split_at > max_chars // 2:
+            split_at += 1
+        else:
+            space_at = window.rfind(" ")
+            split_at = space_at if space_at > 0 else max_chars
+
+        chunk = text[:split_at].strip()
+        if chunk:
+            chunks.append(chunk)
+        text = text[split_at:].strip()
+
+    if text:
+        chunks.append(text)
+    return chunks
+
+
+def _synthesize_chunk(profile_id: str, text: str) -> bytes:
     payload = {
         "model": "tts-1",
         "voice": profile_id,
@@ -118,9 +152,35 @@ def synthesize_script(profile_id: str, text: str, out_wav: str):
             print(f"Licence accept attempt failed: {exc}")
     if not resp.ok:
         raise RuntimeError(f"Synthesis failed ({resp.status_code}): {resp.text[:400]}")
-    with open(out_wav, "wb") as f:
-        f.write(resp.content)
-    print(f"Saved {out_wav} ({len(resp.content) // 1024} KB)")
+    return resp.content
+
+
+def synthesize_script(profile_id: str, text: str, out_wav: str):
+    chunks = split_text_into_chunks(text, max_chars=3800)
+    if len(chunks) == 1:
+        wav_bytes = _synthesize_chunk(profile_id, chunks[0])
+        with open(out_wav, "wb") as f:
+            f.write(wav_bytes)
+        print(f"Saved {out_wav} ({len(wav_bytes) // 1024} KB)")
+        return
+
+    print(f"Script is {len(text)} chars (>3800); splitting into {len(chunks)} chunks...")
+    params = None
+    frames = []
+    for i, chunk in enumerate(chunks, start=1):
+        print(f"  Chunk {i}/{len(chunks)} ({len(chunk)} chars)...")
+        wav_bytes = _synthesize_chunk(profile_id, chunk)
+        with wave.open(io.BytesIO(wav_bytes), "rb") as w:
+            if params is None:
+                params = w.getparams()
+            frames.append(w.readframes(w.getnframes()))
+
+    with wave.open(out_wav, "wb") as out_w:
+        out_w.setparams(params)
+        for frame_data in frames:
+            out_w.writeframes(frame_data)
+    size_kb = os.path.getsize(out_wav) // 1024
+    print(f"Saved {out_wav} ({size_kb} KB, merged {len(chunks)} chunks)")
 
 
 def main():
