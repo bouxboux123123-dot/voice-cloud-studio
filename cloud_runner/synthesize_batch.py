@@ -143,16 +143,21 @@ def _synthesize_chunk(profile_id: str, text: str) -> bytes:
             timeout=600,
         )
         if resp.status_code == 403:
-            try:
-                if accept_missing_licences(resp.json()):
+            for _ in range(3):
+                try:
+                    if not accept_missing_licences(resp.json()):
+                        break
                     resp = requests.post(
                         f"{BASE_URL}/v1/audio/speech",
                         headers={**HEADERS, "Content-Type": "application/json"},
                         json=payload,
                         timeout=900,
                     )
-            except Exception as exc:
-                print(f"Licence accept attempt failed: {exc}")
+                    if resp.status_code != 403:
+                        break
+                except Exception as exc:
+                    print(f"Licence accept attempt failed: {exc}")
+                    break
         if resp.status_code == 503 and attempt < 3:
             print(f"503 from VoiceStudio (attempt {attempt}/3), retrying in 15s...")
             time.sleep(15)
