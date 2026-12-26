@@ -1,6 +1,0 @@
-{
-  "batch_id": "batch_20261226_205209",
-  "ok": false,
-  "files": [],
-  "error": "Synthesis failed (400): {\"error\":{\"message\":\"Invalid value for 'input': String should have at most 4096 characters\",\"type\":\"invalid_request_error\",\"param\":\"input\",\"code\":\"invalid_value\"},\"detail\":[{\"loc\":[\"body\",\"input\"],\"msg\":\"String should have at most 4096 characters\",\"type\":\"string_too_long\"}]}"
-}
