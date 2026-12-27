@@ -9,6 +9,10 @@ import time
 import torch
 import torchaudio as ta
 from chatterbox.tts import ChatterboxTTS, Conditionals
+try:
+    from chatterbox.mtl_tts import ChatterboxMultilingualTTS
+except ImportError:
+    ChatterboxMultilingualTTS = None
 
 KEEP_ALIVE_SECONDS = int(os.environ.get("KEEP_ALIVE_SECONDS", "7200"))
 POLL_INTERVAL = 10
@@ -174,8 +178,22 @@ def process_pending_batches(model: ChatterboxTTS, state: dict):
         if batch.get("engine", "omnivoice") != "chatterbox":
             continue
 
-        ref_audio = find_ref_audio()
-        state["ref_hash"] = load_or_prepare_voice(model, ref_audio, state["ref_hash"])
+        lang = (batch.get("language") or "").strip().lower()
+        use_mtl = bool(lang and lang != "en")
+        if use_mtl:
+            if ChatterboxMultilingualTTS is None:
+                raise RuntimeError("ChatterboxMultilingualTTS is not available in installed chatterbox-tts")
+            if "mtl_model" not in state:
+                print("Loading ChatterboxMultilingualTTS on CPU...")
+                state["mtl_model"] = ChatterboxMultilingualTTS.from_pretrained(device="cpu")
+                print("ChatterboxMultilingualTTS ready!")
+            active_model = state["mtl_model"]
+            ref_audio = find_ref_audio()
+            active_model.prepare_conditionals(ref_audio, exaggeration=EXAGGERATION)
+        else:
+            active_model = model
+            ref_audio = find_ref_audio()
+            state["ref_hash"] = load_or_prepare_voice(active_model, ref_audio, state["ref_hash"])
 
         out_dir = os.path.join("outputs", batch_id)
         os.makedirs(out_dir, exist_ok=True)
@@ -194,15 +212,14 @@ def process_pending_batches(model: ChatterboxTTS, state: dict):
                 chunk_paths = []
                 for c_idx, (chunk_txt, add_pause) in enumerate(chunks, start=1):
                     c_wav = os.path.join(out_dir, f"_tmp_{idx}_{c_idx}.wav")
-                    wav_tensor = model.generate(
-                        chunk_txt,
-                        exaggeration=EXAGGERATION,
-                        cfg_weight=CFG_WEIGHT,
-                    )
+                    gen_kwargs = {"exaggeration": EXAGGERATION, "cfg_weight": CFG_WEIGHT}
+                    if use_mtl:
+                        gen_kwargs["language_id"] = lang
+                    wav_tensor = active_model.generate(chunk_txt, **gen_kwargs)
                     if add_pause:
-                        silence = torch.zeros((wav_tensor.shape[0], int(model.sr * 0.22)), dtype=wav_tensor.dtype)
+                        silence = torch.zeros((wav_tensor.shape[0], int(active_model.sr * 0.22)), dtype=wav_tensor.dtype)
                         wav_tensor = torch.cat([wav_tensor, silence], dim=1)
-                    ta.save(c_wav, wav_tensor.cpu(), model.sr)
+                    ta.save(c_wav, wav_tensor.cpu(), active_model.sr)
                     chunk_paths.append(c_wav)
                     print(f"  chunk {c_idx}/{len(chunks)} done")
 
