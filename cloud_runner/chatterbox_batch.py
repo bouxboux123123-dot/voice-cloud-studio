@@ -207,6 +207,12 @@ def process_pending_batches(model: ChatterboxTTS, state: dict):
                 text = (item.get("text") or "").strip()
                 if not text:
                     continue
+                wav_name = f"{idx:02d}_{title}.wav"
+                out_wav_path = os.path.join(out_dir, wav_name)
+                if os.path.exists(out_wav_path) and os.path.getsize(out_wav_path) > 0:
+                    print(f"[{batch_id}] Skipping '{title}' (already exists)")
+                    generated.append(wav_name)
+                    continue
                 chunks = chunk_script(text)
                 print(f"[{batch_id}] Synthesizing '{title}' in {len(chunks)} chunks...")
                 chunk_paths = []
@@ -223,9 +229,9 @@ def process_pending_batches(model: ChatterboxTTS, state: dict):
                     chunk_paths.append(c_wav)
                     print(f"  chunk {c_idx}/{len(chunks)} done")
 
-                wav_name = f"{idx:02d}_{title}.wav"
-                master_to_studio_wav(chunk_paths, os.path.join(out_dir, wav_name))
+                master_to_studio_wav(chunk_paths, out_wav_path)
                 generated.append(wav_name)
+                push_outputs(batch_id)
         except Exception as exc:
             error_msg = str(exc)
             print(f"[{batch_id}] Error: {error_msg}", file=sys.stderr)
