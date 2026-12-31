@@ -12,11 +12,12 @@ KEEP_ALIVE_SECONDS = int(os.environ.get("KEEP_ALIVE_SECONDS", "7200"))  # 2 hour
 POLL_INTERVAL = 10
 
 
-def voice_ref_signature() -> str:
+def voice_ref_signature(voice_name: str = "") -> str:
     h = hashlib.sha256()
-    if os.path.isdir("voice_ref"):
-        for name in sorted(os.listdir("voice_ref")):
-            p = os.path.join("voice_ref", name)
+    target_dir = os.path.join("voice_ref", "profiles", safe_filename(voice_name)) if voice_name else "voice_ref"
+    if os.path.isdir(target_dir):
+        for name in sorted(os.listdir(target_dir)):
+            p = os.path.join(target_dir, name)
             if os.path.isfile(p):
                 h.update(name.encode())
                 h.update(open(p, "rb").read())
@@ -63,12 +64,9 @@ def process_pending_batches(profile_id_box: list):
         if batch.get("engine", "omnivoice") != "omnivoice":
             continue
 
-        current_sig = voice_ref_signature()
-        if profile_id_box[0] is None or profile_id_box[1] != current_sig:
-            ref_audio = find_ref_audio()
-            ref_text = read_ref_text()
-            profile_id_box[0] = clone_voice_profile(ref_audio, ref_text)
-            profile_id_box[1] = current_sig
+        if not isinstance(profile_id_box[0], dict):
+            profile_id_box[0] = {}
+        profile_cache = profile_id_box[0]
 
         scripts = batch.get("scripts", [])
         out_dir = os.path.join("outputs", batch_id)
@@ -82,10 +80,20 @@ def process_pending_batches(profile_id_box: list):
                 text = (item.get("text") or "").strip()
                 if not text:
                     continue
+                voice_name = (item.get("voice") or "").strip()
+                cache_key = safe_filename(voice_name) if voice_name else "_default"
+                sig = voice_ref_signature(voice_name)
+                cached = profile_cache.get(cache_key)
+                if not cached or cached[1] != sig:
+                    ref_audio = find_ref_audio(voice_name)
+                    ref_text = read_ref_text(voice_name)
+                    prof_label = f"voice_{cache_key}" if voice_name else "my_channel_voice"
+                    profile_cache[cache_key] = (clone_voice_profile(ref_audio, ref_text, prof_label), sig)
+                profile_id = profile_cache[cache_key][0]
                 wav_name = f"{idx:02d}_{title}.wav"
                 out_wav = os.path.join(out_dir, wav_name)
-                print(f"[{batch_id}] [{idx}/{len(scripts)}] Synthesizing '{title}'...")
-                synthesize_script(profile_id_box[0], text, out_wav)
+                print(f"[{batch_id}] [{idx}/{len(scripts)}] Synthesizing '{title}' (voice={cache_key})...")
+                synthesize_script(profile_id, text, out_wav)
                 generated.append(wav_name)
         except Exception as exc:
             error_msg = str(exc)
