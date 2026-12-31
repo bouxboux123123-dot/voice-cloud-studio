@@ -1,0 +1,12 @@
+{
+  "batch_id": "batch_20261231_024816",
+  "engine": "omnivoice",
+  "created_at": "2026-12-31T02:48:16.532553",
+  "scripts": [
+    {
+      "title": "Darija_Tacos_Test",
+      "voice": "darija_test",
+      "text": "غنمشي نشري واحد طاكوس او نقوليه يخورني و يبيعلي فريت بسبعة دراهم"
+    }
+  ]
+}
