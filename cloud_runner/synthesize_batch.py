@@ -18,7 +18,17 @@ def safe_filename(name: str) -> str:
     return cleaned or "script"
 
 
-def find_ref_audio():
+def find_ref_audio(voice_name: str = ""):
+    if voice_name:
+        prof_dir = os.path.join("voice_ref", "profiles", safe_filename(voice_name))
+        if os.path.isdir(prof_dir):
+            preferred = os.path.join(prof_dir, "ref_audio.wav")
+            if os.path.isfile(preferred):
+                return preferred
+            for fname in sorted(os.listdir(prof_dir)):
+                if fname.lower().endswith((".wav", ".mp3", ".m4a", ".ogg", ".flac")):
+                    return os.path.join(prof_dir, fname)
+            raise FileNotFoundError(f"No reference audio found inside {prof_dir}/.")
     ref_dir = "voice_ref"
     if not os.path.isdir(ref_dir):
         raise FileNotFoundError("Missing voice_ref/ directory in repository.")
@@ -31,7 +41,12 @@ def find_ref_audio():
     raise FileNotFoundError("No reference audio (.wav/.mp3/.m4a) found inside voice_ref/.")
 
 
-def read_ref_text():
+def read_ref_text(voice_name: str = ""):
+    if voice_name:
+        prof_txt = os.path.join("voice_ref", "profiles", safe_filename(voice_name), "ref_text.txt")
+        if os.path.exists(prof_txt):
+            with open(prof_txt, "r", encoding="utf-8") as f:
+                return f.read().strip()
     txt_path = os.path.join("voice_ref", "ref_text.txt")
     if os.path.exists(txt_path):
         with open(txt_path, "r", encoding="utf-8") as f:
@@ -39,7 +54,7 @@ def read_ref_text():
     return ""
 
 
-def clone_voice_profile(ref_audio_path: str, ref_text: str) -> str:
+def clone_voice_profile(ref_audio_path: str, ref_text: str, profile_name: str = "my_channel_voice") -> str:
     # Inspect OpenAPI schema to pick the matching clone/profile endpoint cleanly
     schema = requests.get(f"{BASE_URL}/openapi.json", headers=HEADERS, timeout=15).json()
     paths = schema.get("paths", {})
@@ -55,7 +70,7 @@ def clone_voice_profile(ref_audio_path: str, ref_text: str) -> str:
     for file_field in ("ref_audio", "ref_audio_file", "file"):
         with open(ref_audio_path, "rb") as af:
             files = {file_field: (os.path.basename(ref_audio_path), af, mime)}
-            data = {"name": "my_channel_voice", "kind": "clone"}
+            data = {"name": profile_name, "kind": "clone"}
             if ref_text:
                 data["ref_text"] = ref_text
             resp = requests.post(f"{BASE_URL}{endpoint}", headers=HEADERS, data=data, files=files, timeout=180)
@@ -236,20 +251,25 @@ def main():
     if not scripts:
         raise ValueError("Batch contains 0 scripts.")
 
-    ref_audio = find_ref_audio()
-    ref_text = read_ref_text()
-    profile_id = clone_voice_profile(ref_audio, ref_text)
-
     out_dir = os.path.join("outputs", BATCH_ID)
     os.makedirs(out_dir, exist_ok=True)
 
+    profile_cache = {}
     for idx, item in enumerate(scripts, start=1):
         title = safe_filename(item.get("title") or f"script_{idx}")
         text = (item.get("text") or "").strip()
         if not text:
             continue
+        voice_name = (item.get("voice") or "").strip()
+        cache_key = safe_filename(voice_name) if voice_name else "_default"
+        if cache_key not in profile_cache:
+            ref_audio = find_ref_audio(voice_name)
+            ref_text = read_ref_text(voice_name)
+            prof_label = f"voice_{cache_key}" if voice_name else "my_channel_voice"
+            profile_cache[cache_key] = clone_voice_profile(ref_audio, ref_text, prof_label)
+        profile_id = profile_cache[cache_key]
         out_wav = os.path.join(out_dir, f"{idx:02d}_{title}.wav")
-        print(f"[{idx}/{len(scripts)}] Synthesizing '{title}' ({len(text.split())} words)...")
+        print(f"[{idx}/{len(scripts)}] Synthesizing '{title}' (voice={cache_key}, {len(text.split())} words)...")
         synthesize_script(profile_id, text, out_wav)
 
 
